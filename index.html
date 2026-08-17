@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeatherNow - Real-Time Modern Weather Dashboard & Forecast</title>
+    <meta name="description"
+        content="A real-time responsive weather dashboard featuring current meteorological conditions, hourly trends, 7-day forecast, and interactive temperature charts.">
+    <meta name="keywords" content="weather, forecast, meteorology, live temperature, humidity, UV index, wind speed">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+
+    <!-- Google Fonts (Plus Jakarta Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Third-party Libraries (CDNs) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="bg-clear-day">
+    <!-- Atmospheric Ambient Canvas Overlay -->
+    <canvas id="weatherParticleCanvas" aria-hidden="true"></canvas>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Main Application Wrapper -->
+    <div class="app-container">
+
+        <!-- Header & Navigation Bar -->
+        <header class="header-nav" role="banner">
+            <div class="brand-container" id="brandLogoBtn" title="WeatherNow Home">
+                <div class="brand-logo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2"></path>
+                        <path d="M12 20v2"></path>
+                        <path d="m4.93 4.93 1.41 1.41"></path>
+                        <path d="m17.66 17.66 1.41 1.41"></path>
+                        <path d="M2 12h2"></path>
+                        <path d="M20 12h2"></path>
+                        <path d="m6.34 17.66-1.41 1.41"></path>
+                        <path d="m19.07 4.93-1.41 1.41"></path>
+                    </svg>
+                </div>
+                <h1 class="brand-title">WeatherNow</h1>
+                <span class="brand-badge">Live</span>
+            </div>
+
+            <!-- Smart City Search Bar -->
+            <div class="search-wrapper">
+                <form id="searchForm" class="search-form" role="search">
+                    <button type="button" id="geoBtn" class="geo-btn" title="Use My Current Location"
+                        aria-label="Use Current Location">
+                        <i data-lucide="crosshair"></i>
+                    </button>
+                    <input type="text" id="searchInput" class="search-input"
+                        placeholder="Search city (e.g. Delhi, London, Tokyo)..." autocomplete="off" required
+                        aria-label="Search city name">
+                    <button type="submit" id="searchBtn" class="search-btn" title="Search City"
+                        aria-label="Submit search">
+                        <i data-lucide="search"></i>
+                    </button>
+                </form>
+                <!-- Live Search Autocomplete Suggestions Dropdown -->
+                <div id="searchSuggestions" class="search-suggestions hidden" role="listbox" aria-label="City suggestions"></div>
+            </div>
+
+            <!-- Header Controls: Unit, Theme & API Settings -->
+            <div class="header-actions">
+                <!-- Temperature Unit Toggle -->
+                <button type="button" id="unitToggleBtn" class="unit-toggle-btn" title="Toggle °C / °F"
+                    aria-label="Toggle Temperature Unit">
+                    <span class="unit-pill unit-c active">°C</span>
+                    <span class="unit-pill unit-f">°F</span>
+                </button>
+
+                <!-- Dark / Light Theme Toggle -->
+                <button type="button" id="themeToggleBtn" class="action-icon-btn" title="Toggle Theme"
+                    aria-label="Toggle Dark and Light Mode">
+                    <i data-lucide="sun"></i>
+                </button>
+
+                <!-- API Key Config Cog -->
+                <button type="button" id="openApiModalBtn" class="action-icon-btn" title="API Key Settings"
+                    aria-label="Configure API Key">
+                    <i data-lucide="settings"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Recent Searches Bar -->
+        <section class="recent-searches-bar" aria-label="Recent Searches">
+            <span class="recent-title"><i data-lucide="history" style="width:14px;height:14px;"></i> Recent:</span>
+            <div id="recentSearchesContainer" class="recent-chips-wrap">
+                <!-- Injected via JavaScript -->
+            </div>
+            <button type="button" id="clearHistoryBtn" class="clear-history-btn hidden">Clear</button>
+        </section>
+
+        <!-- Skeleton Loading State -->
+        <div id="skeletonLoader" class="skeleton-container hidden" aria-hidden="true">
+            <div class="dashboard-grid">
+                <div class="skeleton-box glass-card" style="height: 320px;"></div>
+                <div class="skeleton-box glass-card" style="height: 320px;"></div>
+            </div>
+            <div class="skeleton-box glass-card" style="height: 160px;"></div>
+            <div class="secondary-grid">
+                <div class="skeleton-box glass-card" style="height: 380px;"></div>
+                <div class="skeleton-box glass-card" style="height: 380px;"></div>
+            </div>
+        </div>
+
+        <!-- Main Weather Dashboard -->
+        <main id="weatherDashboard" class="dashboard-wrapper">
+
+            <!-- Top Dashboard Section: Hero Card + Detailed Metrics -->
+            <div class="dashboard-grid">
+
+                <!-- 1. Hero Weather Card -->
+                <article class="glass-card hero-weather-card" id="heroCard">
+                    <div class="hero-header">
+                        <div>
+                            <h2 class="location-title">
+                                <span id="cityName">New Delhi</span>
+                                <span id="countryName" class="location-country">, IN</span>
+                            </h2>
+                            <div class="datetime-info">
+                                <span id="currentLocalDate">Sunday, 16 Aug 2026</span>
+                                <span>•</span>
+                                <span id="currentLocalTime">01:00 AM</span>
+                            </div>
+                        </div>
+                        <div class="live-badge">
+                            <span class="pulse-dot"></span> Real-time
+                        </div>
+                    </div>
+
+                    <div class="hero-body">
+                        <div>
+                            <div class="temp-huge" id="currentTemp">32°C</div>
+                            <div class="hero-condition-text" id="weatherCondition">Partly Cloudy</div>
+                        </div>
+                        <div class="hero-condition-wrap">
+                            <div class="hero-icon-container" id="mainWeatherIcon">
+                                <i data-lucide="cloud-sun" class="hero-icon"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="hero-footer">
+                        <span id="feelsLikeTemp">Feels like 35°C</span>
+                        <span id="tempHighLow">H: 36°C • L: 28°C</span>
+                        <span id="dataProviderBadge" class="data-provider-badge">Source: OpenWeatherMap</span>
+                    </div>
+                </article>
+
+                <!-- 2. Detailed Weather Metrics Grid (8 Cards) -->
+                <section class="metrics-section" aria-label="Detailed Weather Metrics">
+                    <h3 class="section-title">
+                        <i data-lucide="gauge"></i> Weather Highlights
+                    </h3>
+
+                    <div class="metrics-grid">
+                        <!-- 1. Humidity -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>Humidity</span>
+                                <i data-lucide="droplets"></i>
+                            </div>
+                            <div class="metric-value" id="metricHumidity">68%</div>
+                            <div class="metric-sub">Moisture level</div>
+                            <div class="metric-progress-bar">
+                                <div class="metric-progress-fill" id="humidityBar" style="width: 68%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Wind -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>Wind Speed</span>
+                                <i data-lucide="wind"></i>
+                            </div>
+                            <div class="metric-value" id="metricWindSpeed">14 km/h</div>
+                            <div class="compass-wrap">
+                                <div class="compass-dial">
+                                    <div class="compass-needle" id="compassNeedle"></div>
+                                </div>
+                                <span class="metric-sub" id="metricWindDirection">SSW (210°)</span>
+                            </div>
+                        </div>
+
+                        <!-- 3. Pressure -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>Pressure</span>
+                                <i data-lucide="compass"></i>
+                            </div>
+                            <div class="metric-value" id="metricPressure">1012 hPa</div>
+                            <div class="metric-sub">Atmospheric</div>
+                        </div>
+
+                        <!-- 4. Visibility -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>Visibility</span>
+                                <i data-lucide="eye"></i>
+                            </div>
+                            <div class="metric-value" id="metricVisibility">10 km</div>
+                            <div class="metric-sub">Clear distance</div>
+                        </div>
+
+                        <!-- 5. UV Index -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>UV Index</span>
+                                <i data-lucide="sun-medium"></i>
+                            </div>
+                            <div class="metric-value" id="metricUvIndex">6.2</div>
+                            <span class="uv-badge uv-high" id="metricUvCategory">High</span>
+                        </div>
+
+                        <!-- 6. Cloudiness -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>Cloudiness</span>
+                                <i data-lucide="cloud"></i>
+                            </div>
+                            <div class="metric-value" id="metricCloudiness">40%</div>
+                            <div class="metric-progress-bar">
+                                <div class="metric-progress-fill" id="cloudinessBar" style="width: 40%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- 7. Sunrise & Sunset with Sun Path -->
+                        <div class="metric-card sun-card">
+                            <div class="metric-header">
+                                <span>Sun Position & Day Length</span>
+                                <i data-lucide="sunrise"></i>
+                            </div>
+                            <div class="sun-times-row">
+                                <div class="sun-time-block">
+                                    <div class="sun-icon"><i data-lucide="sunrise"></i></div>
+                                    <div>
+                                        <div class="metric-sub">Sunrise</div>
+                                        <strong id="metricSunrise">05:48 AM</strong>
+                                    </div>
+                                </div>
+                                <span class="metric-sub" id="metricDayLength">Day length: 13h 20m</span>
+                                <div class="sun-time-block">
+                                    <div class="sun-icon"><i data-lucide="sunset"></i></div>
+                                    <div>
+                                        <div class="metric-sub">Sunset</div>
+                                        <strong id="metricSunset">07:08 PM</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sun-arc-container">
+                                <svg class="sun-arc-path" viewBox="0 0 200 48" fill="none">
+                                    <path d="M 10 44 Q 100 4 190 44" stroke="rgba(255,255,255,0.2)" stroke-width="2.5"
+                                        stroke-dasharray="4 4" />
+                                </svg>
+                                <div class="sun-point" id="sunProgressPoint" style="left: 50%; top: 25%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- 8. Dew Point -->
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span>Dew Point</span>
+                                <i data-lucide="thermometer-snowflake"></i>
+                            </div>
+                            <div class="metric-value" id="metricDewPoint">24°C</div>
+                            <div class="metric-sub">Saturation temp</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Middle Section: Horizontal Hourly Forecast Carousel -->
+            <section class="hourly-section" aria-label="Hourly Forecast">
+                <h3 class="section-title">
+                    <i data-lucide="clock"></i> Today's Hourly Forecast
+                </h3>
+                <div class="hourly-carousel" id="hourlyForecastContainer">
+                    <!-- Injected via JavaScript -->
+                </div>
+            </section>
+
+            <!-- Bottom Section: 7-Day Forecast & Interactive Chart.js Visualizations -->
+            <div class="secondary-grid">
+
+                <!-- 7-Day Forecast Card -->
+                <section class="glass-card" aria-label="7-Day Multi-Day Forecast">
+                    <h3 class="section-title">
+                        <i data-lucide="calendar-days"></i> 7-Day Forecast
+                    </h3>
+                    <div class="daily-forecast-list" id="dailyForecastContainer">
+                        <!-- Injected via JavaScript -->
+                    </div>
+                </section>
+
+                <!-- Interactive Chart.js Card -->
+                <section class="glass-card chart-card" aria-label="Weather Analytics Chart">
+                    <div class="chart-header">
+                        <h3 class="section-title">
+                            <i data-lucide="trending-up"></i> Weather Trends
+                        </h3>
+                        <div class="chart-tabs">
+                            <button type="button" id="chartTabTemp" class="chart-tab active">Temperature</button>
+                            <button type="button" id="chartTabPrecip" class="chart-tab">Precipitation</button>
+                        </div>
+                    </div>
+
+                    <!-- Temperature Chart Wrapper -->
+                    <div id="tempChartWrapper" class="chart-canvas-wrapper">
+                        <canvas id="temperatureChart"></canvas>
+                    </div>
+
+                    <!-- Precipitation Chart Wrapper -->
+                    <div id="precipChartWrapper" class="chart-canvas-wrapper hidden">
+                        <canvas id="precipitationChart"></canvas>
+                    </div>
+                </section>
+
+            </div>
+
+        </main>
+    </div>
+
+    <!-- API Key Settings Modal -->
+    <div id="apiModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle"
+        aria-hidden="true">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="apiModalTitle" class="modal-title">API Configuration</h3>
+                <button type="button" id="closeApiModalBtn" class="modal-close-btn"
+                    aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>WeatherNow supports <strong>OpenWeatherMap API</strong> for live global meteorological telemetry. You
+                    can enter your personal API key below or configure it directly in <code>js/config.js</code>.</p>
+                <div class="modal-input-group">
+                    <label for="apiKeyInput" class="modal-label">OpenWeatherMap API Key:</label>
+                    <input type="text" id="apiKeyInput" class="modal-input" placeholder="e.g. 1a2b3c4d5e6f7a8b9c0d..."
+                        autocomplete="off">
+                </div>
+                <small style="color: var(--text-muted); font-size: 0.8rem;">
+                    Don't have an API key? You can generate one for free at <a href="https://openweathermap.org/api"
+                        target="_blank" rel="noopener" style="color: var(--accent-cyan);">openweathermap.org</a>.
+                    If left blank, WeatherNow automatically utilizes its real-time live meteorological engine fallback.
+                </small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="saveApiKeyBtn" class="btn-primary">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application JavaScript Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
